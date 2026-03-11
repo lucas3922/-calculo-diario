@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Pro - Calculadora de Lucro</title>
+    <style>
+        :root { --primary: #00ff88; --secondary: #0088ff; --danger: #ff4444; --bg: #121212; --card: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; }
+        .container { max-width: 450px; margin: auto; }
+        h1 { color: var(--primary); text-align: center; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #888; font-size: 0.9em; margin-bottom: 20px; }
+        
+        .input-group { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 20px; }
+        label { display: block; margin: 10px 0 5px; color: var(--primary); font-weight: bold; font-size: 0.8em; }
+        input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #333; background: #2a2a2a; color: white; font-size: 16px; box-sizing: border-box; }
+        
+        .btn-main { width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; margin-bottom: 10px; transition: 0.2s; }
+        .btn-calc { background: var(--primary); color: #121212; }
+        .btn-save { background: var(--secondary); color: white; }
+        .btn-clear { background: var(--danger); color: white; margin-top: 20px; opacity: 0.7; }
+        
+        .results { background: var(--card); padding: 15px; border-radius: 12px; border-left: 5px solid var(--primary); margin-top: 20px; display: none; }
+        .res-item { display: flex; justify-content: space-between; margin: 8px 0; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .val { font-weight: bold; color: var(--primary); }
+
+        .history { margin-top: 30px; }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .stat-card { background: var(--card); padding: 15px; border-radius: 10px; text-align: center; border-bottom: 3px solid var(--secondary); }
+        .stat-val { display: block; font-size: 1.2em; font-weight: bold; margin-top: 5px; }
+    </style>
+</head>
+<body onload="carregarDados()">
+
+<div class="container">
+    <h1>🚗 Driver Pro</h1>
+    <div class="subtitle">Gestão de Ganhos e Custos</div>
+
+    <div class="input-group">
+        <label>GANHO BRUTO TOTAL (R$)</label>
+        <input id="bruto" type="text" inputmode="decimal" placeholder="Ex: 350,00">
+        
+        <label>KM RODADOS</label>
+        <input id="km" type="text" inputmode="decimal" placeholder="Ex: 120">
+        
+        <label>TEMPO TRABALHADO (HORAS)</label>
+        <input id="horas" type="text" inputmode="decimal" placeholder="Ex: 8">
+        
+        <label>ALIMENTAÇÃO / EXTRAS (R$)</label>
+        <input id="comida" type="text" inputmode="decimal" placeholder="Ex: 25,00">
+
+        <label>MÉDIA DO CARRO (KM/L)</label>
+        <input id="media" type="text" inputmode="decimal">
+        
+        <label>PREÇO DO COMBUSTÍVEL (R$)</label>
+        <input id="gasolina" type="text" inputmode="decimal">
+    </div>
+
+    <button class="btn-main btn-calc" onclick="calcular()">CALCULAR HOJE</button>
+    <button class="btn-main btn-save" onclick="salvarDia()">SALVAR NO HISTÓRICO</button>
+
+    <div id="painelResultados" class="results">
+        <div class="res-item"><span>Bruto:</span> <span class="val" id="resBruto"></span></div>
+        <div class="res-item"><span>Gasto Gasolina:</span> <span class="val" id="resGas"></span></div>
+        <div class="res-item"><span>Lucro Líquido:</span> <span class="val" id="resLiq" style="color:#00ff88; font-size:1.2em"></span></div>
+        <div class="res-item"><span>Ganho por Hora:</span> <span class="val" id="resHora"></span></div>
+        <div class="res-item"><span>Ganho por KM:</span> <span class="val" id="resKm"></span></div>
+    </div>
+
+    <div class="history">
+        <h3>📊 Resumo Acumulado</h3>
+        <div class="stats-grid">
+            <div class="stat-card">Lucro Total<span id="totalLucro" class="stat-val">R$ 0,00</span></div>
+            <div class="stat-card">Horas Totais<span id="totalHoras" class="stat-val">0h</span></div>
+        </div>
+        <button class="btn-main btn-clear" onclick="limparTudo()">ZERAR HISTÓRICO</button>
+    </div>
+</div>
+
+<script>
+    let dadosAtuais = null;
+
+    function format(id) {
+        let val = document.getElementById(id).value.replace(',', '.').trim();
+        return val === "" ? 0 : parseFloat(val);
+    }
+
+    function carregarDados() {
+        if(localStorage.getItem('m_car')) document.getElementById('media').value = localStorage.getItem('m_car');
+        if(localStorage.getItem('p_gas')) document.getElementById('gasolina').value = localStorage.getItem('p_gas');
+        atualizarPainel();
+    }
+
+    function calcular() {
+        const bruto = format('bruto');
+        const km = format('km');
+        const horas = format('horas');
+        const comida = format('comida');
+        const media = format('media');
+        const gasolina = format('gasolina');
+
+        if(bruto === 0 || km === 0 || media === 0) {
+            alert("Preencha os campos básicos!");
+            return;
+        }
+
+        const gastoGas = (km / media) * gasolina;
+        const liquido = bruto - gastoGas - comida;
+        const porHora = horas > 0 ? liquido / horas : 0;
+        const porKm = km > 0 ? liquido / km : 0;
+
+        // Salva preferências
+        localStorage.setItem('m_car', media);
+        localStorage.setItem('p_gas', gasolina);
+
+        // Mostra na tela
+        document.getElementById('resBruto').innerText = "R$ " + bruto.toFixed(2);
+        document.getElementById('resGas').innerText = "R$ " + gastoGas.toFixed(2);
+        document.getElementById('resLiq').innerText = "R$ " + liquido.toFixed(2);
+        document.getElementById('resHora').innerText = "R$ " + porHora.toFixed(2);
+        document.getElementById('resKm').innerText = "R$ " + porKm.toFixed(2);
+        document.getElementById('painelResultados').style.display = 'block';
+
+        dadosAtuais = { lucro: liquido, horas: horas };
+    }
+
+    function salvarDia() {
+        if(!dadosAtuais) { alert("Calcule antes de salvar!"); return; }
+        
+        let hist = JSON.parse(localStorage.getItem('driver_hist')) || { lucro: 0, horas: 0 };
+        hist.lucro += dadosAtuais.lucro;
+        hist.horas += dadosAtuais.horas;
+        
+        localStorage.setItem('driver_hist', JSON.stringify(hist));
+        alert("Dados adicionados ao histórico!");
+        atualizarPainel();
+    }
+
+    function atualizarPainel() {
+        let hist = JSON.parse(localStorage.getItem('driver_hist')) || { lucro: 0, horas: 0 };
+        document.getElementById('totalLucro').innerText = "R$ " + hist.lucro.toFixed(2);
+        document.getElementById('totalHoras').innerText = hist.horas.toFixed(1) + "h";
+    }
+
+    function limparTudo() {
+        if(confirm("Deseja apagar todo o histórico acumulado?")) {
+            localStorage.removeItem('driver_hist');
+            atualizarPainel();
+        }
+    }
+</script>
+
+</body>
+</html>
